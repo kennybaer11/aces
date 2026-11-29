@@ -127,7 +127,9 @@ def best_bet(pmf, rungs: list[tuple[int, float]], two_way: list, can_advise: boo
 VALIDATED_TOURS = {"WTA"}
 
 
-def run(conn, dry_run: bool, advise: bool):
+def run(conn, dry_run: bool, advise: bool, only: set[str] | None = None):
+    """only: Betano event ids to price, the rest skipped unfetched - for the
+    PC's five-minute check on matches new to Betano (betano_local.py)."""
     tours = {}
     for tour in ("WTA", "ATP"):
         hist = model.load(conn, tour)
@@ -143,6 +145,8 @@ def run(conn, dry_run: bool, advise: bool):
     for league in betano.leagues():
         T = tours.get(league["tour"])
         for ev in betano.league_events(league):
+            if only is not None and ev["event_id"] not in only:
+                continue
             counts["events"] += 1
             P = T["players"] if T else None
             ev["player_1_id"] = P.by_full_name(ev["name_1"]) if P else None
@@ -291,13 +295,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--advise", action="store_true", help="mark bets that clear EDGE")
+    ap.add_argument("--only", help="comma-separated Betano event ids: price just these")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         datefmt="%H:%M:%S")
     load_dotenv()
     conn = db.connect()
     try:
-        run(conn, args.dry_run, args.advise)
+        run(conn, args.dry_run, args.advise,
+            set(args.only.split(",")) if args.only is not None else None)
     except betano.Blocked as e:
         log.error("Betano refused the request (%s). Stopping - not retrying past it.", e)
         return 2
