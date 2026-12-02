@@ -5,9 +5,9 @@ name: Daily refresh
 # late at busy times - which a daily job does not mind. Cron here is UTC;
 # 05:23 is after the night's matches in the Americas and before Europe's
 # order of play, so prices made in the morning see yesterday.
+# Manual only since 2 Dec 2026: the posession server's deploy/run_aces.sh
+# collects results and settles every 3 hours.
 on:
-  schedule:
-    - cron: "23 5 * * *"
   workflow_dispatch:        # run it by hand from the Actions tab
 
 concurrency:
